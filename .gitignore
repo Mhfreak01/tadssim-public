@@ -1,0 +1,20 @@
+# colcon build artefacts (machine-specific, regenerate with `colcon build`)
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*.egg-info/
+
+# Local secrets and environment files
+.env
+.env.*
+*.env
+
+# ChromaDB databases: created on first start of the tads node (src/*.db),
+# rewritten on every open, so they must not be tracked.
+*.db/
+src/*.db/

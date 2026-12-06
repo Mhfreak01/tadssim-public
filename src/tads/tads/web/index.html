@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TADS agent monitor</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem 1.5rem; max-width: 72rem; }
+    header { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    h1 { font-size: 1.25rem; margin: 0; }
+    #status { font-size: 0.9rem; padding: 0.15rem 0.6rem; border-radius: 1rem; background: #ccc; color: #000; }
+    #status.open { background: #9d6; }
+    #status.closed { background: #e88; }
+    button { font: inherit; padding: 0.25rem 0.7rem; }
+    #hint { opacity: 0.7; font-size: 0.9rem; }
+    ol { list-style: none; padding: 0; margin: 0; }
+    li { padding: 0.5rem 0.75rem; border-left: 4px solid #999; margin-bottom: 0.4rem; background: rgba(127,127,127,0.08); }
+    li.decision  { border-color: #2c7; }
+    li.evaluator { border-color: #c72; }
+    li.actor     { border-color: #27c; }
+    .head { display: flex; gap: 0.75rem; align-items: baseline; font-size: 0.85rem; margin-bottom: 0.2rem; }
+    .agent { font-weight: 600; text-transform: capitalize; }
+    .time { opacity: 0.6; font-variant-numeric: tabular-nums; }
+    .meta { opacity: 0.75; }
+    .msg { white-space: pre-wrap; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>TADS agent monitor</h1>
+    <span id="status">connecting…</span>
+    <button id="clear" type="button">Clear</button>
+    <span id="hint">Events arrive from the TADS node via <code>POST /event</code>. History is replayed on connect.</span>
+  </header>
+  <ol id="log"></ol>
+
+  <script>
+    const log = document.getElementById('log');
+    const status = document.getElementById('status');
+    document.getElementById('clear').onclick = () => { log.innerHTML = ''; };
+
+    function render(data) {
+      const li = document.createElement('li');
+      li.className = data.agent || '';
+      const time = data.time ? new Date(data.time).toLocaleTimeString() : '';
+      const meta = data.meta && Object.keys(data.meta).length
+        ? Object.entries(data.meta).map(([k, v]) => `${k}: ${v}`).join(' · ')
+        : '';
+      li.innerHTML =
+        `<div class="head"><span class="agent">${data.agent || 'unknown'}</span>` +
+        `<span class="time">${time}</span><span class="meta">${meta}</span></div>` +
+        `<div class="msg"></div>`;
+      li.querySelector('.msg').textContent = data.message || '';
+      log.appendChild(li);
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen = () => { status.textContent = 'connected'; status.className = 'open'; };
+      ws.onmessage = (ev) => render(JSON.parse(ev.data));
+      ws.onclose = () => {
+        status.textContent = 'disconnected – retrying';
+        status.className = 'closed';
+        setTimeout(connect, 2000);
+      };
+      ws.onerror = () => ws.close();
+    }
+    connect();
+  </script>
+</body>
+</html>
